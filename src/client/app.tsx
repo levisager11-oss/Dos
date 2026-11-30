@@ -12,13 +12,13 @@ type Mode = "solo" | "online";
 interface Line { id: number; text: string }
 let lineId = 0;
 
-function seatName(v: View, seat: number): string {
+export function seatName(v: View, seat: number): string {
   const g = v.game;
   return (g && v.members[g.players[seat]?.m]?.name) || "?";
 }
 
 /** One line for the log, or "" when the event needs no words. */
-function describe(v: View, e: Ev): string {
+export function describe(v: View, e: Ev): string {
   const p = e.p !== undefined ? seatName(v, e.p) : "";
   const q = e.q !== undefined ? seatName(v, e.q) : "";
   switch (e.t) {
@@ -273,7 +273,7 @@ type Ask =
   | { k: "give"; card: Card; target: number }
   | { k: "recycle" };
 
-function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; solo: boolean; clock: number; onLeave(): void; onHelp(): void }) {
+export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; solo: boolean; clock: number; onLeave(): void; onHelp(): void }) {
   const { view, send } = p;
   const g = view.game!;
   const [ask, setAsk] = useState<Ask | null>(null);
