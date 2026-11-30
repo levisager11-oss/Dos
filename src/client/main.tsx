@@ -9,4 +9,9 @@ import "@fontsource/schibsted-grotesk/latin-800.css";
 import "./style.css";
 
 document.documentElement.lang = lang();
-render(<App />, document.getElementById("app")!);
+if (new URLSearchParams(location.search).get("record") === "1") {
+  // Recording mode for promo videos: a table that plays itself (see record.tsx).
+  void import("./record").then((m) => m.startRecording(document.getElementById("app")!));
+} else {
+  render(<App />, document.getElementById("app")!);
+}
