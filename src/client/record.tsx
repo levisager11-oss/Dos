@@ -22,7 +22,7 @@ const SCENES: SceneInfo[] = [
   { id: 4, name: "full-table", about: "A packed table of six players, every seat busy, chaos cards flying and the turn marker racing around the table." },
 ];
 
-const NAMES = ["You", "Volt", "Pixel", "Nova", "Zap", "Echo", "Blip", "Fuse", "Orbit"];
+const NAMES = ["Rex", "Volt", "Pixel", "Nova", "Zap", "Echo", "Blip", "Fuse", "Orbit"];
 
 function mulberry32(a: number) {
   return () => {
@@ -41,9 +41,11 @@ const CSS = `
 .opponents { zoom: 1.35; gap: 6px; }
 .mat { zoom: 1.5; }
 .pile .card { --cw: 96px; }
-.status { zoom: 1.35; min-height: 90px; }
+.status { zoom: 1.7; min-height: 120px; }
+.status strong { zoom: 1.25; }
+.me { --cw: 104px; }
 .me-bar { zoom: 1.2; }
-.hand { padding-top: 26px; }
+.hand { padding-top: 34px; }
 .rec-win { position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%) rotate(-3deg); z-index: 40; background: var(--gold); color: var(--ink);
   border: 3px solid #000; border-radius: 8px; box-shadow: 6px 6px 0 #000; padding: 14px 22px; font-family: var(--f-px); font-size: 26px; text-transform: uppercase; text-align: center; white-space: nowrap; }
 .rec-win small { display: block; font-size: 14px; margin-top: 6px; }
