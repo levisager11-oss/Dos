@@ -364,6 +364,7 @@ input::placeholder { color: #59626d; }
   .opponents.n4 .avatar .icon, .opponents.n5 .avatar .icon { width: 14px; height: 14px; }
   .opponents.n4 .opp-cards, .opponents.n5 .opp-cards { flex-wrap: wrap; row-gap: 4px; width: 32px; gap: 3px; }
   .opponents.n4 .pips, .opponents.n5 .pips { flex-basis: 100%; margin: 0; height: 9px; }
+  .opponents.n4 .opp-cards b, .opponents.n5 .opp-cards b { font-size: 12px; }
   .opponents.n4 .pips i, .opponents.n5 .pips i { width: 4px; }
 }
 @media (max-width: 359px) {
