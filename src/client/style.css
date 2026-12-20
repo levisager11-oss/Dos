@@ -347,7 +347,16 @@ input::placeholder { color: #59626d; }
 }
 @media (max-width: 480px) {
   .power { padding: 6px 7px; font-size: 12px; gap: 4px; }
-  .opp { min-width: 96px; }
+  .opponents { gap: 6px; }
+  .opp { min-width: 0; padding-right: 8px; }
+  .opp-name { max-width: 64px; }
+}
+/* Narrow phones: a full table puts every opponent in one row (names are in the turn line). */
+@media (max-width: 400px) {
+  .opponents.n4 .opp-name, .opponents.n5 .opp-name { display: none; }
+}
+@media (max-width: 359px) {
+  .power span { display: none; }
 }
 /* Short screens (a phone on its side, Toki's small box on a phone): the opponents go into the top
    bar, the pile and the words sit side by side, and the cards get smaller, so the hand stays on screen. */
@@ -395,6 +404,13 @@ input::placeholder { color: #59626d; }
   .unlocks .look-tile .avatar { width: 34px; height: 34px; }
   .unlocks .swatch { width: 50px; height: 34px; }
   .modal { padding: 12px; gap: 9px; }
+}
+@media (max-height: 480px) and (max-width: 360px) {
+  .bar .bar-end .chip:first-child, .opponents .mini, .opponents .pips { display: none; }
+  .opp { padding: 2px 6px 4px 2px; gap: 4px; }
+  .me-bar { gap: 4px; }
+  .power { padding: 4px 5px; }
+  .turn-actions { min-width: 0; }
 }
 @media (max-height: 480px) and (max-width: 560px) {
   .chip .lbl, .power span { display: none; }
