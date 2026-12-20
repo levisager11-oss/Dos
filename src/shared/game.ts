@@ -91,13 +91,18 @@ export function buildDeck(): Card[] {
   return out;
 }
 
-export function newGame(players: number, seed: number): Game {
+/** How a game is set up: cards per hand and energy at the start (the daily table changes them). */
+export interface Setup { hand?: number; energy?: number }
+
+export function newGame(players: number, seed: number, setup: Setup = {}): Game {
   const g: Game = {
     players: [], deck: [], pile: [], suit: "ember", turn: 0, dir: 1, pending: 0, spiker: -1, lock: null,
     drew: false, bonus: false, overdrive: false, skip: 0, winner: -1, turnNo: 0, rng: seed | 0,
   };
   g.deck = shuffle(g, buildDeck());
-  for (let p = 0; p < players; p++) g.players.push({ hand: g.deck.splice(-HAND_SIZE), energy: 0, shield: false });
+  const hand = Math.max(3, Math.min(10, setup.hand ?? HAND_SIZE));
+  const energy = Math.max(0, Math.min(MAX_ENERGY, setup.energy ?? 0));
+  for (let p = 0; p < players; p++) g.players.push({ hand: g.deck.splice(-hand), energy, shield: false });
   // The first card on the pile is always a plain number.
   const i = g.deck.map((c) => c.k).lastIndexOf("num");
   const [top] = g.deck.splice(i, 1);

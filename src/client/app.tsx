@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Action, Card, COST, Ev, MAX_ENERGY, Power, SUITS, Suit } from "../shared/game";
-import { ClientMsg, MAX_PLAYERS, TURN_MS, View } from "../shared/room";
+import { ClientMsg, GameView, MAX_PLAYERS, TURN_MS, View } from "../shared/room";
+import { daily } from "../shared/daily";
+import { Allowed, Step, TUT_BOTS, tutorialAllowed, tutorialGame, tutorialPlan, tutorialStep } from "../shared/tutorial";
 import { CardView, Icon, IconName, SuitIcon, sortHand } from "./cards";
+import { Avatar, Locker, Unlocks, lookOf } from "./dress";
+import { LOOKS, unlocked } from "./looks";
 import { lang, t } from "./i18n";
 import { Conn, online, randomCode, solo } from "./net";
+import { RoundEnd, RoundKind, checkUnlocks, end, roundStart, seeEvents, setDailyDay } from "./progress";
 import { sound } from "./sound";
 import { save, saved } from "./store";
 import { inToki, inviteCode, toki } from "./toki";
 
-type Mode = "solo" | "online";
+type Mode = RoundKind;
 interface Line { id: number; text: string }
 let lineId = 0;
 
@@ -38,6 +43,14 @@ const EV_SOUND: Partial<Record<Ev["t"], string>> = {
   stunned: "hit", lock: "chaos",
 };
 
+/** The stats moment for each step of the guided game, sent when it is done. */
+const STEP_EVENT: Partial<Record<Step, string>> = {
+  suit: "tut-suit", number: "tut-number", draw: "tut-draw", chaos: "tut-chaos", action: "tut-action", turbo: "tut-turbo",
+};
+
+/** What the guided game shows and allows right now. */
+export interface Coach { step: Step; done: Step | null; allowed: Allowed; myTurn: boolean }
+
 export function App() {
   const [view, setView] = useState<View | null>(null);
   const [mode, setMode] = useState<Mode | null>(null);
@@ -45,10 +58,12 @@ export function App() {
   const [error, setError] = useState("");
   const [log, setLog] = useState<Line[]>([]);
   const [help, setHelp] = useState(false);
+  const [locker, setLocker] = useState(false);
   const [, redraw] = useState(0);
   const conn = useRef<Conn | null>(null);
   const modeRef = useRef<Mode | null>(null);
-  const round = useRef({ no: -1, maxHand: 0, wasTurn: false });
+  const round = useRef({ no: -1, wasTurn: false });
+  const tut = useRef<{ step: Step; done: Step | null }>({ step: "suit", done: null });
   const clock = useRef(0);
 
   const leave = useCallback((msg = "") => {
@@ -63,10 +78,10 @@ export function App() {
   const onView = useCallback((v: View) => {
     clock.current = v.now - Date.now();
     const g = v.game;
-    if (g) {
+    const kind = modeRef.current;
+    if (g && kind) {
       const r = round.current;
-      if (r.no !== v.round) { r.no = v.round; r.maxHand = 0; r.wasTurn = false; setLog([]); }
-      r.maxHand = Math.max(r.maxHand, g.hand.length);
+      if (r.no !== v.round) { r.no = v.round; r.wasTurn = false; setLog([]); end.last = null; }
       const lines: Line[] = [];
       for (const e of v.ev) {
         if (EV_SOUND[e.t]) sound(EV_SOUND[e.t]!);
@@ -75,28 +90,25 @@ export function App() {
         if (e.t === "play" && e.p !== undefined && g.players[e.p].count === 1 && g.winner < 0) {
           lines.push({ id: ++lineId, text: t("e_last", { p: seatName(v, e.p) }) });
         }
-        const mine = e.p === g.me && g.me >= 0;
-        if (e.t === "block" && mine) toki.achievement("shield-block");
-        if (e.t === "dice" && e.fx === "jackpot" && mine) toki.achievement("jackpot");
-        if (e.t === "swap" && mine && (e.n ?? 0) >= 4) toki.achievement("swap-master");
-        if (e.t === "hit" && e.q === g.me && g.me >= 0 && (e.n ?? 0) >= 6) toki.achievement("spike-chain");
-        if (e.t === "win") {
-          save({ games: saved.games + 1 });
-          if (mine) {
-            sound("win");
-            toki.won(e.n ?? 0);
-            if (e.bonus) toki.achievement("turbo-finish");
-            if (r.maxHand >= 12) toki.achievement("comeback");
-            if (g.players.length >= MAX_PLAYERS) toki.achievement("full-table");
-            const people = g.players.filter((pl) => v.members[pl.m] && !v.members[pl.m].bot).length;
-            if (modeRef.current === "online" && people >= 2) toki.achievement("with-friends");
-          } else if (g.me >= 0) sound("lose");
-        }
+        if (e.t === "win" && g.me >= 0) sound(e.p === g.me ? "win" : "lose");
       }
+      seeEvents(v, kind);
+      if (end.last?.unlocks.length) setTimeout(() => sound("unlock"), 700);
       if (lines.length) setLog((old) => [...old, ...lines].slice(-30));
       const myTurn = g.turn === g.me && g.winner < 0;
       if (myTurn && !r.wasTurn) sound("turn");
       r.wasTurn = myTurn;
+      // The guided game: count each step the player gets through.
+      const tg = kind === "tut" ? conn.current?.core?.s.game : null;
+      if (tg) {
+        const step = tutorialStep(tg);
+        const c = tut.current;
+        if (step !== c.step) {
+          if (STEP_EVENT[c.step]) toki.event(STEP_EVENT[c.step]!);
+          if (["suit", "number", "chaos", "action"].includes(c.step)) c.done = c.step;
+          c.step = step;
+        }
+      }
     }
     setView(v);
   }, []);
@@ -109,50 +121,83 @@ export function App() {
     },
   };
 
-  const startSolo = () => {
+  const startSolo = (kind: "solo" | "tut" | "daily") => {
     leave();
-    modeRef.current = "solo"; setMode("solo");
-    conn.current = solo(saved.bots, handlers);
+    modeRef.current = kind; setMode(kind);
+    roundStart(kind);
+    if (kind === "tut") {
+      tut.current = { step: "suit", done: null };
+      conn.current = solo(2, handlers, { deal: () => tutorialGame(), plan: tutorialPlan, think: [1100, 500] }, TUT_BOTS);
+    } else if (kind === "daily") {
+      const d = daily(Date.now());
+      setDailyDay(d.day);
+      // Each try deals the same cards and gives the bots the same dice again.
+      let dice = d.rnd();
+      conn.current = solo(d.twist.bots, handlers, { deal: (n) => { dice = d.rnd(); return d.deal(n); }, rnd: () => dice() });
+    } else conn.current = solo(saved.bots, handlers);
   };
   const startOnline = (code: string, create: boolean) => {
     leave();
     modeRef.current = "online"; setMode("online");
     setLinked(false);
+    toki.event(create ? "room-open" : "room-join");
     conn.current = online(code, create, handlers);
+  };
+  const skipTut = () => {
+    save({ tut: true });
+    toki.event("tut-skip");
+    checkUnlocks();
+    leave();
   };
 
   useEffect(() => {
-    toki.onName((name) => { if (!saved.name) { save({ name: name.slice(0, 16) }); redraw((n) => n + 1); } });
+    toki.event("title");
+    checkUnlocks();
+    // Use the name the player goes by on Toki, unless they typed one here.
+    toki.onName((name) => { if (!saved.nameSet && name) { save({ name: name.slice(0, 16) }); redraw((n) => n + 1); } });
     // "Invite friends" on Toki before a room is open: open one.
     toki.onHost(() => { if (modeRef.current !== "online") startOnline(randomCode(), true); });
     const code = inviteCode();
     if (code) startOnline(code, false);
-    if (!saved.seenHelp && !code) { setHelp(true); save({ seenHelp: true }); }
   }, []);
 
   // Tell Toki which room the player is in, so they can invite friends.
   const code = mode === "online" && view ? view.code : null;
   useEffect(() => { toki.room(code); }, [code]);
 
-  const send = (msg: ClientMsg) => conn.current?.send(msg);
+  const send = (msg: ClientMsg) => {
+    // "Play again" on the daily table deals the same cards again: a new try counts as a new start.
+    if (msg.t === "start" && modeRef.current && modeRef.current !== "online") roundStart(modeRef.current);
+    conn.current?.send(msg);
+  };
+
+  let coach: Coach | undefined;
+  const tg = mode === "tut" ? conn.current?.core?.s.game : null;
+  if (tg && view?.game) {
+    const myTurn = tg.turn === 0 && tg.winner < 0;
+    coach = { step: tutorialStep(tg), done: tut.current.done, allowed: myTurn ? tutorialAllowed(tg) : {}, myTurn };
+  }
 
   let screen;
   if (!mode) {
-    screen = <Home error={error} onSolo={startSolo} onCreate={() => startOnline(randomCode(), true)}
-      onJoin={(c) => startOnline(c, false)} onHelp={() => setHelp(true)} redraw={() => redraw((n) => n + 1)} />;
+    screen = <Home error={error} onPlay={() => startSolo(saved.tut ? "solo" : "tut")} onDaily={() => startSolo("daily")}
+      onCreate={() => startOnline(randomCode(), true)} onJoin={(c) => startOnline(c, false)} onHelp={() => setHelp(true)}
+      onLooks={() => setLocker(true)} redraw={() => redraw((n) => n + 1)} />;
   } else if (!view) {
     screen = <div class="center-msg"><div class="spinner" />{t("connecting")}<button class="btn ghost" onClick={() => leave()}>{t("cancel")}</button></div>;
   } else if (view.phase === "lobby" || !view.game) {
     screen = <Lobby view={view} send={send} onLeave={() => leave()} />;
   } else {
-    screen = <Table view={view} send={send} log={log} solo={mode === "solo"} clock={clock.current}
-      onLeave={() => leave()} onHelp={() => setHelp(true)} />;
+    screen = <Table view={view} send={send} log={log} solo={mode !== "online"} clock={clock.current} kind={mode}
+      coach={coach} result={end.last} onLeave={mode === "tut" && view.game.winner < 0 ? skipTut : () => leave()} onHelp={() => setHelp(true)}
+      onReal={() => startSolo("solo")} onLooks={() => setLocker(true)} />;
   }
   return (
     <div class="app">
       {screen}
       {mode === "online" && view && !linked && <div class="offline-bar">{t("reconnecting")}</div>}
-      {help && <Help onClose={() => setHelp(false)} />}
+      {help && <Help onClose={() => setHelp(false)} onGuided={() => { setHelp(false); startSolo("tut"); }} />}
+      {locker && <Locker onClose={() => { setLocker(false); redraw((n) => n + 1); }} />}
     </div>
   );
 }
@@ -161,14 +206,21 @@ function Logo() {
   return <div class="logo"><Icon name="bolt" size={40} /><span>DOS</span></div>;
 }
 
-function Home(p: { error: string; onSolo(): void; onCreate(): void; onJoin(code: string): void; onHelp(): void; redraw(): void }) {
+function Home(p: {
+  error: string; onPlay(): void; onDaily(): void; onCreate(): void; onJoin(code: string): void; onHelp(): void; onLooks(): void; redraw(): void;
+}) {
   const [code, setCode] = useState("");
+  const [friends, setFriends] = useState(false);
   const ok = /^[A-Z0-9]{4,8}$/.test(code);
+  const d = daily(Date.now());
+  const best = saved.dailyDay === d.day && saved.dailyBest > 0 ? saved.dailyBest : 0;
+  const fresh = saved.fresh.length;
   return (
     <div class="home">
       <div class="home-top">
         <button class="chip" onClick={() => { save({ lang: lang() === "de" ? "en" : "de" }); p.redraw(); }}>{lang() === "de" ? "DE" : "EN"}</button>
         <button class="chip" onClick={() => { save({ mute: !saved.mute }); p.redraw(); }}><Icon name={saved.mute ? "mute" : "sound"} size={16} /></button>
+        <button class="chip help-chip" onClick={p.onHelp} aria-label={t("howTo")}>?</button>
       </div>
       <div class="home-body">
         <div class="hero">
@@ -184,28 +236,50 @@ function Home(p: { error: string; onSolo(): void; onCreate(): void; onJoin(code:
         </div>
         <div class="home-side">
           {p.error && <div class="error">{p.error}</div>}
-          <div class="panel">
-            <label class="field">
-              <span>{t("yourName")}</span>
-              <input value={saved.name} maxLength={16} placeholder="Player" autocomplete="off"
-                onInput={(e) => { save({ name: (e.target as HTMLInputElement).value }); p.redraw(); }} />
-            </label>
-            <div class="row">
-              <button class="btn primary grow" onClick={p.onSolo}>{t("playSolo")}</button>
-              <label class="stepper" title={t("bots")}>
-                <button onClick={() => { save({ bots: Math.max(1, saved.bots - 1) }); p.redraw(); }}>−</button>
-                <span>{saved.bots} {t("bots")}</span>
-                <button onClick={() => { save({ bots: Math.min(MAX_PLAYERS - 1, saved.bots + 1) }); p.redraw(); }}>+</button>
-              </label>
+          {!friends ? (
+            <div class="panel">
+              <div class="row">
+                <button class="btn primary big grow" onClick={p.onPlay}>
+                  <span><Icon name="play" size={16} /> {t("play")}</span>
+                  {!saved.tut && <small>{t("playSub")}</small>}
+                </button>
+                {saved.tut && (
+                  <label class="stepper" title={t("bots")}>
+                    <button onClick={() => { save({ bots: Math.max(1, saved.bots - 1) }); p.redraw(); }} aria-label="−">−</button>
+                    <span>{saved.bots} {t("bots")}</span>
+                    <button onClick={() => { save({ bots: Math.min(MAX_PLAYERS - 1, saved.bots + 1) }); p.redraw(); }} aria-label="+">+</button>
+                  </label>
+                )}
+              </div>
+              <div class="row">
+                <button class="btn grow two" onClick={p.onDaily} title={t("dailyAbout")}>
+                  <span><Icon name="calendar" size={15} /> {t("daily")}</span>
+                  <small>{best ? t("dailyBestShort", { n: best }) : t(`twist_${d.twist.id}`)}</small>
+                </button>
+                <button class="btn grow two" onClick={p.onLooks}>
+                  <span><Icon name="shirt" size={15} /> {t("looks")}</span>
+                  <small>{fresh ? <b class="new">{t("newTag")} {fresh}</b> : t("looksCount", { n: unlocked(saved).length, all: LOOKS.length })}</small>
+                </button>
+              </div>
+              <button class="btn" onClick={() => setFriends(true)}><Icon name="friends" size={16} /> {t("friends")}</button>
+              <button class="btn ghost how" onClick={p.onHelp}>{t("howTo")}</button>
             </div>
-            <button class="btn" onClick={p.onCreate}>{t("createRoom")}</button>
-            <form class="row" onSubmit={(e) => { e.preventDefault(); if (ok) p.onJoin(code); }}>
-              <input class="grow code-input" value={code} maxLength={8} placeholder={t("roomCode")} autocomplete="off" autocapitalize="characters"
-                onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
-              <button class="btn" disabled={!ok}>{t("joinRoom")}</button>
-            </form>
-            <button class="btn ghost" onClick={p.onHelp}>{t("howTo")}</button>
-          </div>
+          ) : (
+            <div class="panel">
+              <label class="field">
+                <span>{t("yourName")}</span>
+                <input value={saved.name} maxLength={16} placeholder="Player" autocomplete="off"
+                  onInput={(e) => { save({ name: (e.target as HTMLInputElement).value, nameSet: true }); p.redraw(); }} />
+              </label>
+              <button class="btn primary" onClick={p.onCreate}>{t("createRoom")}</button>
+              <form class="row" onSubmit={(e) => { e.preventDefault(); if (ok) p.onJoin(code); }}>
+                <input class="grow code-input" value={code} maxLength={8} placeholder={t("roomCode")} autocomplete="off" autocapitalize="characters"
+                  onInput={(e) => setCode((e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+                <button class="btn" disabled={!ok}>{t("joinRoom")}</button>
+              </form>
+              <button class="btn ghost" onClick={() => setFriends(false)}><Icon name="back" size={14} /> {t("back")}</button>
+            </div>
+          )}
           {saved.wins > 0 && <p class="stats">{t("stats", { wins: saved.wins, best: saved.best })}</p>}
         </div>
       </div>
@@ -232,7 +306,7 @@ function Lobby({ view, send, onLeave }: { view: View; send(m: ClientMsg): void; 
         <ul class="members">
           {view.members.map((m, i) => (
             <li key={i} class={m.on ? "" : "off"}>
-              <Avatar name={m.name} i={i} bot={m.bot} />
+              <Avatar name={m.name} i={i} bot={m.bot} look={lookOf(view, i)} />
               <span class="grow">{m.name}{i === view.you && <em> ({t("you")})</em>}</span>
               {m.wins > 0 && <span class="tag gold"><Icon name="trophy" size={12} /> {m.wins}</span>}
               {i === view.host && <span class="tag">{t("host")}</span>}
@@ -255,16 +329,35 @@ function Lobby({ view, send, onLeave }: { view: View; send(m: ClientMsg): void; 
   );
 }
 
-const AVATAR_COLORS = ["#ff6a3d", "#19b5e6", "#86d43a", "#a877ff", "#ffd23f", "#ff5fa2"];
-function Avatar({ name, i, bot }: { name: string; i: number; bot?: boolean }) {
-  return <span class="avatar" style={{ background: AVATAR_COLORS[((i % 6) + 6) % 6] }}>{bot ? <Icon name="bot" size={18} /> : (name[0] || "?").toUpperCase()}</span>;
-}
-
 function Timer({ deadline, clock }: { deadline: number; clock: number }) {
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 250); return () => clearInterval(id); }, []);
+  if (!deadline) return null;
   const left = Math.max(0, Math.min(1, (deadline - (Date.now() + clock)) / TURN_MS));
   return <div class={`timer ${left < 0.25 ? "low" : ""}`}><i style={{ width: `${left * 100}%` }} /></div>;
+}
+
+/** A short line on what fits on the pile right now. */
+function turnHint(g: GameView): string {
+  if (g.pending > 0 && !g.bonus) return "";
+  if (g.lock) return t("hint_lock", { suit: t(`suit_${g.lock}`) });
+  if (!g.playable.length) return g.drew ? "" : t("hint_draw");
+  if (g.drew) return t("hint_drew");
+  const top = g.top;
+  const what = top.s === null ? "" : top.k === "num" ? String(top.n) : t(`k_${top.k}`);
+  const suit = t(`suit_${g.suit}`);
+  return what ? t("hint_fits2", { suit, what }) : t("hint_fits1", { suit });
+}
+
+/** Bits of paper in the four suit colours when you win. */
+function Confetti() {
+  return (
+    <div class="confetti" aria-hidden="true">
+      {Array.from({ length: 28 }, (_, i) => (
+        <i key={i} class={`s-${SUITS[i % 4]}`} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.09}s`, animationDuration: `${1.3 + (i % 5) * 0.18}s` }} />
+      ))}
+    </div>
+  );
 }
 
 type Ask =
@@ -273,8 +366,11 @@ type Ask =
   | { k: "give"; card: Card; target: number }
   | { k: "recycle" };
 
-export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; solo: boolean; clock: number; onLeave(): void; onHelp(): void }) {
-  const { view, send } = p;
+export function Table(p: {
+  view: View; send(m: ClientMsg): void; log: Line[]; solo: boolean; clock: number; onLeave(): void; onHelp(): void;
+  kind?: Mode; coach?: Coach; result?: RoundEnd | null; onReal?(): void; onLooks?(): void;
+}) {
+  const { view, send, coach } = p;
   const g = view.game!;
   const [ask, setAsk] = useState<Ask | null>(null);
   const [shake, setShake] = useState(0);
@@ -284,6 +380,7 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
   const mine = me >= 0 ? g.players[me] : null;
   const spiked = g.pending > 0 && !g.bonus;
   useEffect(() => { if (!myTurn) setAsk(null); }, [myTurn, g.turn]);
+  const allowed = coach?.allowed;
 
   const n = g.players.length;
   const others: number[] = [];
@@ -293,10 +390,12 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
     send({ t: "act", a });
     setAsk(null);
   };
+  const nope = (c: Card) => { setShake(c.id); setTimeout(() => setShake(0), 350); };
+  const canTap = (c: Card) => (allowed ? allowed.card === c.id : g.playable.includes(c.id));
   const tap = (c: Card) => {
     if (!myTurn) return;
     if (ask?.k === "recycle") return act({ t: "power", p: "recycle", id: c.id });
-    if (!g.playable.includes(c.id)) { setShake(c.id); setTimeout(() => setShake(0), 350); return; }
+    if (!canTap(c)) return nope(c);
     if (g.hand.length > 1) {
       if (c.k === "prism" || c.k === "lock") return setAsk({ k: "suit", card: c });
       if (c.k === "swap" || c.k === "gift") {
@@ -306,70 +405,92 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
     }
     act({ t: "play", id: c.id });
   };
+  const canDraw = myTurn && !g.drew && (!allowed || !!allowed.draw);
   const power = (pw: Power) => {
     if (pw === "recycle") return setAsk(ask?.k === "recycle" ? null : { k: "recycle" });
     act({ t: "power", p: pw });
   };
 
   const hand = sortHand(g.hand);
-  // On a phone, a big hand goes on two rows so every card stays readable.
+  // On a tall phone, a big hand goes on two rows so every card stays readable.
   const half = Math.ceil(hand.length / 2);
-  const rows = window.innerWidth < 560 && hand.length > 7 ? [hand.slice(0, half), hand.slice(half)] : [hand];
+  const rows = window.innerWidth < 560 && window.innerHeight > 720 && hand.length > 7 ? [hand.slice(0, half), hand.slice(half)] : [hand];
   const host = view.you === view.host;
+  const table = lookOf(view, view.host);
   const turnName = seatName(view, g.turn);
   const status = g.winner >= 0 ? "" : myTurn
     ? (spiked ? t("mustAnswer", { n: g.pending }) : g.bonus ? t("bonusTurn") : t("yourTurn"))
     : t("turnOf", { name: turnName });
+  const hint = myTurn && !coach ? turnHint(g) : "";
+  const res = p.result;
+  const won = g.winner >= 0 && g.winner === me;
+  const tutDone = coach && g.winner >= 0;
+
+  let coachBox = null;
+  if (coach && g.winner < 0) {
+    const s = coach.myTurn ? coach.step : null;
+    coachBox = s
+      ? <div class="coach" key={s}><b>{t(`tut_${s}_t`)}</b><span>{t(`tut_${s}`)}</span></div>
+      : <div class="coach wait" key={`w-${coach.done}`}><span>{coach.done ? t(`tut_after_${coach.done}`) : t("tut_wait")}</span></div>;
+  }
 
   return (
-    <div class={`table suit-${g.suit} ${myTurn ? "my-turn" : ""}`}>
+    <div class={`table suit-${g.suit} tbl-${table.t} ${myTurn ? "my-turn" : ""} ${coach ? "tut" : ""}`}>
       <header class="bar">
-        <button class="chip" onClick={p.onLeave}><Icon name="back" size={14} /> {t("leave")}</button>
-        {!p.solo && <span class="chip static">{t("room")} {view.code}</span>}
-        <span class="grow" />
-        <button class="chip" onClick={() => { save({ mute: !saved.mute }); redraw((x) => x + 1); }}><Icon name={saved.mute ? "mute" : "sound"} size={16} /></button>
-        <button class="chip" onClick={p.onHelp}>?</button>
+        <button class="chip" onClick={p.onLeave}><Icon name="back" size={14} /> <span class="lbl">{coach ? t("skip") : t("leave")}</span></button>
+        {!p.solo && <span class="chip static code">{view.code}</span>}
+        <div class={`opponents n${others.length}`}>
+          {others.map((seat) => {
+            const pl = g.players[seat], m = view.members[pl.m];
+            const on = g.turn === seat && g.winner < 0;
+            const lk = lookOf(view, pl.m);
+            return (
+              <div key={seat} class={`opp ${on ? "on" : ""} ${m && !m.on ? "off" : ""}`}>
+                <Avatar name={m?.name ?? "?"} i={pl.m} bot={m?.bot} look={lk} />
+                <div class="opp-info">
+                  <span class="opp-name">{m?.name ?? "?"}{pl.shield && <b class="state" title={t("p_shield")}><Icon name="shield" size={13} /></b>}</span>
+                  <span class="opp-cards"><span class="mini"><CardView back look={lk.b} /></span><b>{pl.count}</b><span class="pips">{Array.from({ length: pl.energy }, (_, k) => <i key={k} />)}</span></span>
+                </div>
+                {on && <Timer deadline={g.deadline} clock={p.clock} />}
+              </div>
+            );
+          })}
+        </div>
+        <span class="bar-end">
+          <button class="chip" onClick={() => { save({ mute: !saved.mute }); redraw((x) => x + 1); }} aria-label="sound"><Icon name={saved.mute ? "mute" : "sound"} size={16} /></button>
+          <button class="chip" onClick={p.onHelp} aria-label={t("howTo")}>?</button>
+        </span>
       </header>
 
-      <div class="opponents">
-        {others.map((seat) => {
-          const pl = g.players[seat], m = view.members[pl.m];
-          const on = g.turn === seat && g.winner < 0;
-          return (
-            <div key={seat} class={`opp ${on ? "on" : ""} ${m && !m.on ? "off" : ""}`}>
-              <Avatar name={m?.name ?? "?"} i={pl.m} bot={m?.bot} />
-              <div class="opp-info">
-                <span class="opp-name">{m?.name ?? "?"}{pl.shield && <b class="state" title={t("p_shield")}><Icon name="shield" size={13} /></b>}</span>
-                <span class="opp-cards"><i class="mini" /><b>{pl.count}</b><span class="pips">{Array.from({ length: pl.energy }, (_, k) => <i key={k} />)}</span></span>
-              </div>
-              {on && <Timer deadline={g.deadline} clock={p.clock} />}
+      <div class="center">
+        <div class="middle">
+          <div class="mat">
+            <div class="now">
+              <SuitIcon suit={g.suit} size={13} />
+              <span>{t(`suit_${g.suit}`)}</span>
+              {g.lock && <span class="lock"><Icon name="lock" size={12} /> {t("locked")}</span>}
             </div>
-          );
-        })}
-      </div>
-
-      <div class="middle">
-        <div class="mat">
-          <div class="now">
-            <SuitIcon suit={g.suit} size={13} />
-            <span>{t(`suit_${g.suit}`)}</span>
-            {g.lock && <span class="lock"><Icon name="lock" size={12} /> {t("locked")}</span>}
+            <div class="deck" onClick={() => canDraw && act({ t: "draw" })}>
+              <CardView back look={table.b} class={`${canDraw ? "ready" : ""} ${allowed?.draw ? "coach-on" : ""}`} />
+              <span class="count">{g.deck}</span>
+            </div>
+            <div class="pile">
+              <CardView key={g.top.id} card={g.top} class="drop" />
+              {g.pending > 0 && <span class="badge spike">+{g.pending}</span>}
+            </div>
+            <div class={`dir ${g.dir === 1 ? "" : "rev"}`} aria-hidden="true"><Icon name="flip" /></div>
           </div>
-          <div class="deck" onClick={() => myTurn && !g.drew && act({ t: "draw" })}>
-            <CardView back class={myTurn && !g.drew ? "ready" : ""} />
-            <span class="count">{g.deck}</span>
-          </div>
-          <div class="pile">
-            <CardView key={g.top.id} card={g.top} class="drop" />
-            {g.pending > 0 && <span class="badge spike">+{g.pending}</span>}
-          </div>
-          <div class={`dir ${g.dir === 1 ? "" : "rev"}`} aria-hidden="true"><Icon name="flip" /></div>
         </div>
-      </div>
 
-      <div class="status">
-        <strong>{status}</strong>
-        {p.log.slice(-3).map((l, k, a) => <span key={l.id} class={`event ${k === a.length - 1 ? "new" : ""}`}>{l.text}</span>)}
+        <div class="status">
+          {coachBox ?? (
+            <>
+              <strong>{status}</strong>
+              {hint && <span class="turn-hint">{hint}</span>}
+              {p.log.slice(-3).map((l, k, a) => <span key={l.id} class={`event ${k === a.length - 1 ? "new" : ""}`}>{l.text}</span>)}
+            </>
+          )}
+        </div>
       </div>
 
       {mine && (
@@ -383,9 +504,10 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
             </div>
             <div class="powers">
               {(["recycle", "shield", "overdrive"] as Power[]).map((pw) => {
-                const off = !myTurn || mine.energy < COST[pw] || (pw === "shield" && mine.shield) || (pw === "overdrive" && g.overdrive);
+                const off = !myTurn || mine.energy < COST[pw] || (pw === "shield" && mine.shield) || (pw === "overdrive" && g.overdrive)
+                  || (!!allowed && allowed.power !== pw);
                 return (
-                  <button key={pw} class={`power ${ask?.k === "recycle" && pw === "recycle" ? "active" : ""}`} disabled={off}
+                  <button key={pw} class={`power ${ask?.k === "recycle" && pw === "recycle" ? "active" : ""} ${allowed?.power === pw ? "coach-on" : ""}`} disabled={off}
                     title={t(`pd_${pw}`)} onClick={() => power(pw)}>
                     <Icon name={pw} size={16} /><span>{t(`p_${pw}`)}</span>
                     <small><Icon name="bolt" size={11} />{COST[pw]}</small>
@@ -394,8 +516,8 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
               })}
             </div>
             <div class="turn-actions">
-              {myTurn && !g.drew && <button class="btn small" onClick={() => act({ t: "draw" })}>{spiked ? t("drawN", { n: g.pending }) : t("draw")}</button>}
-              {myTurn && g.drew && <button class="btn small" onClick={() => act({ t: "pass" })}>{t("pass")}</button>}
+              {myTurn && !g.drew && (!allowed || allowed.draw) && <button class={`btn small ${allowed?.draw ? "coach-on" : ""}`} disabled={!canDraw} onClick={() => act({ t: "draw" })}>{spiked ? t("drawN", { n: g.pending }) : t("draw")}</button>}
+              {myTurn && g.drew && !coach && <button class="btn small" onClick={() => act({ t: "pass" })}>{t("pass")}</button>}
             </div>
           </div>
           {myTurn && <Timer deadline={g.deadline} clock={p.clock} />}
@@ -404,9 +526,9 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
             <div key={r} class="hand" style={{ "--n": Math.max(2, row.length) }}>
               {row.map((c) => (
                 <CardView key={c.id} card={c} onClick={() => tap(c)}
-                  dim={myTurn && ask?.k !== "recycle" && !g.playable.includes(c.id)}
-                  lift={myTurn && (ask?.k === "recycle" || g.playable.includes(c.id))}
-                  class={shake === c.id ? "shake" : ""} />
+                  dim={myTurn && ask?.k !== "recycle" && !canTap(c)}
+                  lift={myTurn && (ask?.k === "recycle" || canTap(c))}
+                  class={`${shake === c.id ? "shake" : ""} ${allowed?.card === c.id ? "coach-on" : ""}`} />
               ))}
             </div>
           ))}
@@ -418,7 +540,8 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
         <Modal title={t(ask.card.k === "lock" ? "pickSuitLock" : "pickSuit")} onClose={() => setAsk(null)}>
           <div class="suit-grid">
             {SUITS.map((s: Suit) => (
-              <button key={s} class={`suit-btn s-${s}`} onClick={() => act({ t: "play", id: ask.card.id, suit: s })}>
+              <button key={s} class={`suit-btn s-${s} ${allowed?.suit === s ? "coach-on" : ""}`} disabled={!!allowed?.suit && allowed.suit !== s}
+                onClick={() => act({ t: "play", id: ask.card.id, suit: s })}>
                 <SuitIcon suit={s} size={36} /><span>{t(`suit_${s}`)}</span>
                 <small>{g.hand.filter((c) => c.s === s).length}</small>
               </button>
@@ -434,7 +557,7 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
               return (
                 <button key={seat} class="btn target" onClick={() =>
                   ask.card.k === "gift" ? setAsk({ k: "give", card: ask.card, target: seat }) : act({ t: "play", id: ask.card.id, target: seat })}>
-                  <Avatar name={m?.name ?? "?"} i={pl.m} bot={m?.bot} />
+                  <Avatar name={m?.name ?? "?"} i={pl.m} bot={m?.bot} look={lookOf(view, pl.m)} />
                   <span class="grow">{m?.name ?? "?"} {pl.shield && <Icon name="shield" size={14} />}</span>
                   <span>{t("cards", { n: pl.count })}</span>
                 </button>
@@ -455,26 +578,44 @@ export function Table(p: { view: View; send(m: ClientMsg): void; log: Line[]; so
 
       {g.winner >= 0 && (
         <div class="overlay">
+          {won && <Confetti />}
           <div class="modal end">
             <div class="trophy"><Icon name="trophy" size={56} /></div>
-            <h2>{g.winner === me ? t("winnerYou") : t("winner", { name: seatName(view, g.winner) })}</h2>
+            <h2>{tutDone ? t("tutWin") : won ? t("winnerYou") : t("winner", { name: seatName(view, g.winner) })}</h2>
             <p class="points">{t("points", { n: view.result?.points ?? 0 })}</p>
-            <ul class="members">
-              {g.players.map((pl, seat) => (
-                <li key={seat} class={seat === g.winner ? "won" : ""}>
-                  <Avatar name={seatName(view, seat)} i={pl.m} bot={view.members[pl.m]?.bot} />
-                  <span class="grow">{seatName(view, seat)}</span>
-                  <span class={`tag ${seat === g.winner ? "gold" : ""}`}>{seat === g.winner ? <Icon name="trophy" size={12} /> : t("left", { n: pl.count })}</span>
-                </li>
-              ))}
-            </ul>
-            {host ? (
+            {tutDone && <p class="end-text">{t("tutWinText")}</p>}
+            {res && !tutDone && won && res.streak >= 2 && <p class="end-line gold">{t("streak", { n: res.streak })}</p>}
+            {res && p.kind === "daily" && (
+              <p class="end-line">{res.record ? <b class="gold">{t("dailyRecord")} </b> : null}{res.dailyBest ? t("dailyBest", { n: res.dailyBest }) : t("dailyAgain")}</p>
+            )}
+            {res && <Unlocks list={res.unlocks} onSee={tutDone ? undefined : p.onLooks} />}
+            {!tutDone && (
+              <ul class="members">
+                {g.players.map((pl, seat) => (
+                  <li key={seat} class={seat === g.winner ? "won" : ""}>
+                    <Avatar name={seatName(view, seat)} i={pl.m} bot={view.members[pl.m]?.bot} look={lookOf(view, pl.m)} />
+                    <span class="grow">{seatName(view, seat)}</span>
+                    <span class={`tag ${seat === g.winner ? "gold" : ""}`}>{seat === g.winner ? <Icon name="trophy" size={12} /> : t("left", { n: pl.count })}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {tutDone ? (
               <>
-                <button class="btn primary" onClick={() => send({ t: "start" })}>{t("again")}</button>
-                {!p.solo && <button class="btn" onClick={() => send({ t: "lobby" })}>{t("toLobby")}</button>}
+                <button class="btn primary" onClick={p.onReal}>{t("playReal")}</button>
+                <button class="btn ghost" onClick={p.onLeave}>{t("menu")}</button>
               </>
-            ) : <p class="hint">{t("waitHost", { name: view.members[view.host]?.name ?? "?" })}</p>}
-            <button class="btn ghost" onClick={p.onLeave}>{t("leave")}</button>
+            ) : (
+              <>
+                {host ? (
+                  <>
+                    <button class="btn primary" onClick={() => send({ t: "start" })}>{t("again")}</button>
+                    {!p.solo && <button class="btn" onClick={() => send({ t: "lobby" })}>{t("toLobby")}</button>}
+                  </>
+                ) : <p class="hint">{t("waitHost", { name: view.members[view.host]?.name ?? "?" })}</p>}
+                <button class="btn ghost" onClick={p.onLeave}>{t("leave")}</button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -494,7 +635,7 @@ function Modal(p: { title: string; onClose(): void; children: preact.ComponentCh
   );
 }
 
-function Help({ onClose }: { onClose(): void }) {
+function Help({ onClose, onGuided }: { onClose(): void; onGuided(): void }) {
   const row = (k: string, wild = false) => (
     <li><span class={`sym ${wild ? "wild" : ""}`}>{k === "spike" ? "+2" : <Icon name={k as IconName} size={18} />}</span><span><b>{t(`k_${k}`)}</b> {t(`h_${k}`)}</span></li>
   );
@@ -515,6 +656,7 @@ function Help({ onClose }: { onClose(): void }) {
         <ul>{pow("recycle")}{pow("shield")}{pow("overdrive")}</ul>
         <p>{t("h_score")}</p>
         <button class="btn primary" onClick={onClose}>{t("close")}</button>
+        <button class="btn" onClick={onGuided}><Icon name="play" size={14} /> {t("guided")}</button>
       </div>
     </div>
   );
