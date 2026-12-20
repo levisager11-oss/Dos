@@ -414,7 +414,7 @@ export function Table(p: {
   const hand = sortHand(g.hand);
   // On a tall phone, a big hand goes on two rows so every card stays readable.
   const half = Math.ceil(hand.length / 2);
-  const rows = window.innerWidth < 560 && window.innerHeight > 480 && hand.length > 7 ? [hand.slice(0, half), hand.slice(half)] : [hand];
+  const rows = window.innerWidth < 560 && window.innerHeight > 720 && hand.length > 7 ? [hand.slice(0, half), hand.slice(half)] : [hand];
   const host = view.you === view.host;
   const table = lookOf(view, view.host);
   const turnName = seatName(view, g.turn);

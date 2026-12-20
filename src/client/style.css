@@ -338,6 +338,10 @@ input::placeholder { color: #59626d; }
 .sym.gold { background: var(--gold); }
 
 @media (max-height: 600px) {
+  .pile .card { --cw: clamp(44px, 11.5vh, 80px); }
+  .mat { padding-top: 16px; padding-bottom: 20px; }
+  .middle { min-height: calc(var(--cw) * 1.5); }
+  .status strong { font-size: 13px; }
   .status { min-height: 34px; }
   .status .event:not(.new) { display: none; }
   .hand { padding-top: 16px; }
@@ -354,6 +358,13 @@ input::placeholder { color: #59626d; }
 /* Narrow phones: a full table puts every opponent in one row (names are in the turn line). */
 @media (max-width: 400px) {
   .opponents.n4 .opp-name, .opponents.n5 .opp-name { display: none; }
+  .opponents.n4, .opponents.n5 { gap: 4px; }
+  .opponents.n4 .opp, .opponents.n5 .opp { padding: 3px 5px 5px 3px; gap: 4px; }
+  .opponents.n4 .avatar, .opponents.n5 .avatar { width: 22px; height: 22px; font-size: 11px; }
+  .opponents.n4 .avatar .icon, .opponents.n5 .avatar .icon { width: 14px; height: 14px; }
+  .opponents.n4 .opp-cards, .opponents.n5 .opp-cards { flex-wrap: wrap; row-gap: 4px; width: 32px; gap: 3px; }
+  .opponents.n4 .pips, .opponents.n5 .pips { flex-basis: 100%; margin: 0; height: 9px; }
+  .opponents.n4 .pips i, .opponents.n5 .pips i { width: 4px; }
 }
 @media (max-width: 359px) {
   .power span { display: none; }
