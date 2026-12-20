@@ -335,7 +335,7 @@ const de: Record<Key, string> = {
   dailyBest: "Dein Bestes heute: {n}",
   dailyRecord: "Neuer Tagesrekord!",
   dailyAgain: "Dasselbe Blatt, neuer Versuch?",
-  kind_b: "Kartenrücken", kind_t: "Tische", kind_a: "Avatare", kind_f: "Rahmen",
+  kind_b: "Rücken", kind_t: "Tische", kind_a: "Avatare", kind_f: "Rahmen",
   look_b_classic: "Klassik", look_b_spark: "Funke", look_b_waves: "Wellen", look_b_leaf: "Blatt", look_b_checker: "Karo",
   look_b_night: "Nachthimmel", look_b_blaze: "Feuer", look_b_prism: "Prisma", look_b_circuit: "Platine", look_b_gold: "Gold",
   look_t_night: "Mitternacht", look_t_felt: "Grüner Filz", look_t_navy: "Blauer Filz", look_t_wine: "Roter Filz", look_t_velvet: "Samt",

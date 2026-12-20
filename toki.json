@@ -1,15 +1,21 @@
 {
   "title": "Dos",
   "slug": "dos",
-  "description": "A fast card game that fights back. Match suits and numbers to get rid of your cards, throw chaos cards that swap hands, lock suits or roll the dice, and charge up energy for a shield, a card trade or a turbo turn. Play online with up to 6 friends or solo against bots.",
-  "description_de": "Ein schnelles Kartenspiel, das zurückschlägt. Lege passende Farben und Zahlen ab, wirf Chaoskarten, die Hände tauschen, Farben sperren oder würfeln, und lade Energie auf für Schild, Umtausch oder Turbo-Zug. Spiele online mit bis zu 6 Freunden oder solo gegen Bots.",
-  "controls": "Tap or click a card to play it. Tap the deck to draw. Spend energy on Trade, Shield and Turbo when it's your turn.",
+  "description": "A fast card game that fights back. Match suits and numbers to get rid of your cards, throw chaos cards that swap hands, lock suits or roll the dice, and charge up energy for a shield, a card trade or a turbo turn. Learn it in a one-minute guided game, unlock card backs, tables and avatars, beat the daily table, and play online with up to 6 friends or solo against bots.",
+  "description_de": "Ein schnelles Kartenspiel, das zurückschlägt. Lege passende Farben und Zahlen ab, wirf Chaoskarten, die Hände tauschen, Farben sperren oder würfeln, und lade Energie auf für Schild, Umtausch oder Turbo-Zug. Lerne es in einem geführten Spiel von einer Minute, schalte Kartenrücken, Tische und Avatare frei, knacke den Tagestisch und spiele online mit bis zu 6 Freunden oder solo gegen Bots.",
+  "controls": "Tap or click a card to play it: the cards that fit pop up. Tap the deck to draw. Spend energy on Trade, Shield and Turbo when it's your turn.",
   "category": "strategy",
   "engine": "Preact",
-  "version": "1.0.1",
-  "update_title": "Fits the screen",
+  "version": "2.0",
+  "update_title": "Learn in a minute, dress up your table",
   "notes": [
-    "The start screen fits without scrolling"
+    "New players start with a short guided game: one tap on Play and you learn matching, chaos cards and energy in about a minute, ending in your first win.",
+    "40 looks to unlock by playing: card backs, tables, avatars and frames. Everyone at the table sees yours.",
+    "Daily table: the same deal for everyone, new every day, with its own high-score list.",
+    "On your turn, a short hint says what fits on the pile, or tells you to draw.",
+    "Solo games have no turn timer any more, and the bots play a little faster.",
+    "The game now fits phones on their side and Toki's small window: your cards are always on screen.",
+    "12 new achievements and a list for your best win streak."
   ],
   "cover_image": "cover.png",
   "screenshots": [
@@ -109,6 +115,102 @@
       "description": "Win an online round against another person.",
       "description_de": "Gewinne eine Online-Runde gegen einen anderen Menschen.",
       "icon": "🤝"
+    },
+    {
+      "id": "first-game",
+      "name": "Quick learner",
+      "name_de": "Schnell gelernt",
+      "description": "Finish the guided first game.",
+      "description_de": "Spiel das geführte erste Spiel zu Ende.",
+      "icon": "🎓"
+    },
+    {
+      "id": "first-look",
+      "name": "New look",
+      "name_de": "Neuer Look",
+      "description": "Put on a card back, table, avatar or frame you unlocked.",
+      "description_de": "Nutze einen Kartenrücken, Tisch, Avatar oder Rahmen, den du freigeschaltet hast.",
+      "icon": "👕"
+    },
+    {
+      "id": "daily-play",
+      "name": "Daily dealer",
+      "name_de": "Tagesgast",
+      "description": "Play the daily table.",
+      "description_de": "Spiel den Tagestisch.",
+      "icon": "📅"
+    },
+    {
+      "id": "daily-win",
+      "name": "Table of the day",
+      "name_de": "Tisch des Tages",
+      "description": "Win the daily table.",
+      "description_de": "Gewinne den Tagestisch.",
+      "icon": "🌞"
+    },
+    {
+      "id": "daily-7",
+      "name": "Regular",
+      "name_de": "Stammgast",
+      "description": "Play the daily table on 7 different days.",
+      "description_de": "Spiel den Tagestisch an 7 verschiedenen Tagen.",
+      "icon": "🗓️"
+    },
+    {
+      "id": "streak-3",
+      "name": "Hat trick",
+      "name_de": "Hattrick",
+      "description": "Win 3 rounds in a row.",
+      "description_de": "Gewinne 3 Runden in Folge.",
+      "icon": "🎩"
+    },
+    {
+      "id": "streak-5",
+      "name": "Unstoppable",
+      "name_de": "Unaufhaltsam",
+      "description": "Win 5 rounds in a row.",
+      "description_de": "Gewinne 5 Runden in Folge.",
+      "icon": "⚡"
+    },
+    {
+      "id": "wins-50",
+      "name": "Card shark",
+      "name_de": "Kartenhai",
+      "description": "Win 50 rounds.",
+      "description_de": "Gewinne 50 Runden.",
+      "icon": "🦈"
+    },
+    {
+      "id": "chaos-25",
+      "name": "Agent of chaos",
+      "name_de": "Chaosstifter",
+      "description": "Play 25 chaos cards.",
+      "description_de": "Spiel 25 Chaoskarten.",
+      "icon": "🌀"
+    },
+    {
+      "id": "all-chaos",
+      "name": "Full spectrum",
+      "name_de": "Volles Spektrum",
+      "description": "Play each of the five chaos cards: Prism, Lock, Swap, Gift and Dice.",
+      "description_de": "Spiel jede der fünf Chaoskarten: Prisma, Sperre, Tausch, Geschenk und Würfel.",
+      "icon": "🌈"
+    },
+    {
+      "id": "looks-10",
+      "name": "Collector",
+      "name_de": "Sammler",
+      "description": "Unlock 10 looks.",
+      "description_de": "Schalte 10 Designs frei.",
+      "icon": "🎨"
+    },
+    {
+      "id": "looks-all",
+      "name": "Dressed to win",
+      "name_de": "Ganz in Schale",
+      "description": "Unlock every look.",
+      "description_de": "Schalte alle Designs frei.",
+      "icon": "👑"
     }
   ],
   "boards": [
@@ -121,6 +223,21 @@
       "id": "wins",
       "name": "Total wins",
       "name_de": "Siege gesamt",
+      "score_order": "high",
+      "score_format": "points"
+    },
+    {
+      "id": "daily",
+      "name": "Daily table",
+      "name_de": "Tagestisch",
+      "score_order": "high",
+      "score_format": "points",
+      "day_list": true
+    },
+    {
+      "id": "streak",
+      "name": "Best win streak",
+      "name_de": "Längste Siegesserie",
       "score_order": "high",
       "score_format": "points"
     }

@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT, KINDS, LOOKS, botLook, earned, isOpen, lookCode, ownLook, readLook, stat, unlocked } from "../src/client/looks";
 import { defaults, migrate } from "../src/client/store";
 import { cleanLook } from "../src/shared/room";
+import tokiJson from "../toki.json?raw";
+import progressSrc from "../src/client/progress.ts?raw";
+import dressSrc from "../src/client/dress.tsx?raw";
+import appSrc from "../src/client/app.tsx?raw";
 
 describe("looks", () => {
   it("have unique ids per kind, a default each, and travel to rooms unharmed", () => {
@@ -67,5 +71,26 @@ describe("saves", () => {
     expect(s.known).toEqual([]);
     expect(s.fresh).toEqual([]);
     expect(s.bots).toBe(2);
+  });
+});
+
+describe("toki.json", () => {
+  it("lists exactly the achievements the game sends, with ids that never change", () => {
+    const toki = JSON.parse(tokiJson);
+    const listed: string[] = toki.achievements.map((a: { id: string }) => a.id);
+    const code = [progressSrc, dressSrc, appSrc].join("\n");
+    const sent = new Set([...code.matchAll(/achievement\("([a-z0-9-]+)"\)/g)].map((m) => m[1]));
+    expect([...sent].sort()).toEqual([...listed].sort());
+    expect(listed.length).toBeLessThanOrEqual(30);
+    for (const id of ["first-win", "wins-10", "big-score", "shield-block", "turbo-finish", "swap-master", "spike-chain", "jackpot", "comeback", "full-table", "with-friends"]) {
+      expect(listed).toContain(id);
+    }
+    for (const a of toki.achievements) {
+      expect(a.name.length).toBeLessThanOrEqual(40);
+      expect(a.description.length).toBeLessThanOrEqual(120);
+      expect(a.name_de && a.description_de && a.icon).toBeTruthy();
+    }
+    const boards = toki.boards.map((b: { id: string }) => b.id);
+    expect(boards).toEqual(["", "wins", "daily", "streak"]);
   });
 });

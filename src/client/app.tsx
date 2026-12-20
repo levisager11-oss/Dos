@@ -131,7 +131,9 @@ export function App() {
     } else if (kind === "daily") {
       const d = daily(Date.now());
       setDailyDay(d.day);
-      conn.current = solo(d.twist.bots, handlers, { deal: d.deal, rnd: d.rnd() });
+      // Each try deals the same cards and gives the bots the same dice again.
+      let dice = d.rnd();
+      conn.current = solo(d.twist.bots, handlers, { deal: (n) => { dice = d.rnd(); return d.deal(n); }, rnd: () => dice() });
     } else conn.current = solo(saved.bots, handlers);
   };
   const startOnline = (code: string, create: boolean) => {

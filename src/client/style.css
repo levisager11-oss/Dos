@@ -385,7 +385,10 @@ input::placeholder { color: #59626d; }
   .hand { padding: 12px 4px 2px; min-height: calc(var(--cw) * 1.4 + 14px); }
   .hand .card.lift { transform: translateY(-8px); }
   .hand .card.lift:hover { transform: translateY(-12px); }
-  .end .trophy, .end .members, .end-text { display: none; }
+  .end .trophy, .end .members, .end-text, .unlocks .btn, .look-head { display: none; }
+  .overlay { padding: 6px; }
+  .modal.end { gap: 7px; }
+  .end .btn.ghost { padding: 3px; }
   .end h2 { font-size: 18px; }
   .unlocks { padding: 7px 6px; gap: 5px; }
   .unlocks .look-tile { height: 44px; --cw: 30px; }
