@@ -1,11 +1,14 @@
 // How the screen talks to a room: over a WebSocket to the online room, or straight to a room
 // that runs in this browser (solo against bots).
-import { ClientMsg, RoomCore, View, newRoom } from "../shared/room";
+import { ClientMsg, RoomCore, RoomOpts, View, newRoom } from "../shared/room";
+import { lookCode, ownLook } from "./looks";
 import { saved } from "./store";
 
 export interface Conn {
   send(msg: ClientMsg): void;
   close(): void;
+  /** The room itself, when it runs in this browser. */
+  core?: RoomCore;
 }
 export interface Handlers {
   view(v: View): void;
@@ -29,7 +32,7 @@ export function online(code: string, create: boolean, h: Handlers): Conn {
   let ping = 0, retry = 0;
 
   const open = () => {
-    const q = new URLSearchParams({ pid: saved.pid, name: saved.name || "Player" });
+    const q = new URLSearchParams({ pid: saved.pid, name: saved.name || "Player", look: lookCode(ownLook(saved)) });
     if (create && !everOpen) q.set("create", "1");
     ws = new WebSocket(`${SERVER}/ws/${code}?${q}`);
     ws.onopen = () => {
@@ -70,9 +73,10 @@ export function online(code: string, create: boolean, h: Handlers): Conn {
   };
 }
 
-/** A room in this browser: you and some bots. */
-export function solo(bots: number, h: Handlers): Conn {
-  const core = new RoomCore(newRoom("SOLO", Date.now()));
+/** A room in this browser: you and some bots. `names`: the bots' names (else random ones). */
+export function solo(bots: number, h: Handlers, opts: RoomOpts = {}, names: string[] = []): Conn {
+  // Nobody else waits at a solo table: no turn clock, and the bots think a little faster.
+  const core = new RoomCore(newRoom("SOLO", Date.now()), { untimed: true, think: [700, 600], ...opts });
   const me = saved.pid;
   let timer = 0, closed = false;
   const sync = () => {
@@ -83,8 +87,11 @@ export function solo(bots: number, h: Handlers): Conn {
     const wake = core.wake(now);
     if (wake) timer = window.setTimeout(() => { core.tick(Date.now()); sync(); }, wake - now);
   };
-  core.join(me, saved.name || "Player", Date.now());
-  for (let i = 0; i < bots; i++) core.handle(me, { t: "bot" }, Date.now());
+  core.join(me, saved.name || "Player", Date.now(), lookCode(ownLook(saved)));
+  for (let i = 0; i < bots; i++) {
+    core.handle(me, { t: "bot" }, Date.now());
+    if (names[i]) core.s.members[core.s.members.length - 1].name = names[i];
+  }
   core.handle(me, { t: "start" }, Date.now());
   setTimeout(sync, 0);
   return {
@@ -95,5 +102,6 @@ export function solo(bots: number, h: Handlers): Conn {
       else sync();
     },
     close() { closed = true; clearTimeout(timer); },
+    core,
   };
 }

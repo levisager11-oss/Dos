@@ -26,6 +26,7 @@ const SOUNDS: Record<string, () => void> = {
   power: () => { tone(440, 0, 0.08); tone(660, 0.06, 0.08); tone(990, 0.12, 0.12); },
   chaos: () => { tone(330, 0, 0.1, "square", 0.04); tone(495, 0.08, 0.1, "square", 0.04); tone(392, 0.16, 0.14, "square", 0.04); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.22)),
+  unlock: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * 0.07, 0.16, "square", 0.035)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, i * 0.14, 0.25, "sine")),
 };
 
