@@ -42,6 +42,8 @@ export class Room extends DurableObject<Env> {
     const code = url.pathname.split("/").pop()!.toUpperCase();
     const pid = url.searchParams.get("pid") ?? "";
     const name = url.searchParams.get("name") ?? "";
+    // What the player wears at the table (games from before looks send none).
+    const look = url.searchParams.get("look") ?? "";
     const create = url.searchParams.get("create") === "1";
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
@@ -58,7 +60,7 @@ export class Room extends DurableObject<Env> {
       if (!create) return refuse("no_room");
       this.core = new RoomCore(newRoom(code, now));
     }
-    const err = this.core.join(pid, name, now);
+    const err = this.core.join(pid, name, now, look);
     if (err) return refuse(err);
     // One connection per player: a new tab takes over.
     for (const old of this.ctx.getWebSockets(pid)) old.close(4001, "replaced");

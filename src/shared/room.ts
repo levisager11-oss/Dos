@@ -19,6 +19,9 @@ export interface Member {
   wins: number;
   /** A person who left during a game: a bot finishes it for them, then they are removed. */
   gone?: boolean;
+  /** What they wear at the table (card back, table, avatar, frame), as the game wrote it. The room
+   * only passes it on; older games send none. */
+  look?: string;
 }
 
 export interface RoomState {
@@ -76,7 +79,8 @@ export interface View {
   phase: RoomState["phase"];
   you: number;
   host: number;
-  members: { name: string; bot: boolean; on: boolean; wins: number; playing: boolean }[];
+  /** look: see Member.look ("" for none; servers from before looks leave it out). */
+  members: { name: string; bot: boolean; on: boolean; wins: number; playing: boolean; look?: string }[];
   round: number;
   game: GameView | null;
   result: RoomState["result"];
@@ -89,6 +93,25 @@ export function cleanName(name: unknown): string {
   return s || "Player";
 }
 
+/** Only short ids with dots between them, so nothing else can travel in a look. */
+export function cleanLook(look: unknown): string {
+  return String(look ?? "").toLowerCase().replace(/[^a-z0-9.-]/g, "").slice(0, 40);
+}
+
+/** Settings of a room that runs in the browser (the server uses none of them). */
+export interface RoomOpts {
+  /** Deals the game instead of a random one (the guided first game, the daily table). */
+  deal?: (players: number) => Game;
+  /** The computer players' moves instead of the bot's (the guided first game); null: the bot's. */
+  plan?: (g: Game, seat: number) => Action | null;
+  /** No time limit for people (solo: nobody else is waiting). */
+  untimed?: boolean;
+  /** The dice for the bots' random choices. */
+  rnd?: () => number;
+  /** How long a bot thinks: [shortest, extra at most] in ms. */
+  think?: [number, number];
+}
+
 export function newRoom(code: string, now: number): RoomState {
   return {
     code, members: [], host: "", phase: "lobby", game: null, seats: [], round: 0, result: null,
@@ -99,13 +122,13 @@ export function newRoom(code: string, now: number): RoomState {
 export class RoomCore {
   /** What happened since the last flush (sent along with the next views). */
   ev: Ev[] = [];
-  constructor(public s: RoomState) {}
+  constructor(public s: RoomState, public o: RoomOpts = {}) {}
 
   private member(pid: string) { return this.s.members.find((m) => m.pid === pid); }
   private humans() { return this.s.members.filter((m) => !m.bot && !m.gone); }
 
   /** A player comes in (or comes back). */
-  join(pid: string, name: string, now: number): string | null {
+  join(pid: string, name: string, now: number, look?: string): string | null {
     const s = this.s;
     let m = this.member(pid);
     if (m && m.gone) { m.gone = false; m.bot = false; }
@@ -121,6 +144,7 @@ export class RoomCore {
     }
     m.on = true;
     m.name = cleanName(name);
+    m.look = cleanLook(look);
     if (!this.member(s.host) || this.member(s.host)!.bot) s.host = pid;
     this.schedule(now);
     return null;
@@ -213,7 +237,7 @@ export class RoomCore {
     const s = this.s;
     s.members = s.members.filter((m) => !m.gone);
     s.seats = s.members.map((m) => m.pid);
-    s.game = newGame(s.seats.length, Math.floor(Math.random() * 2 ** 31));
+    s.game = this.o.deal ? this.o.deal(s.seats.length) : newGame(s.seats.length, Math.floor(Math.random() * 2 ** 31));
     s.phase = "play";
     s.result = null;
     s.round++;
@@ -250,11 +274,12 @@ export class RoomCore {
     const s = this.s, g = s.game;
     if (s.phase !== "play" || !g) { s.actAt = 0; s.deadline = 0; return; }
     const key = `${s.round}:${g.turnNo}:${g.bonus ? 1 : 0}`;
+    const [base, extra] = this.o.think ?? [900, 800];
     if (key !== s.tkey) {
       s.tkey = key;
-      s.deadline = now + TURN_MS;
-      s.actAt = now + 900 + Math.floor(Math.random() * 800);
-    } else if (!onlineChanged) s.actAt = now + 650 + Math.floor(Math.random() * 400);
+      s.deadline = this.o.untimed ? 0 : now + TURN_MS;
+      s.actAt = now + base + Math.floor(Math.random() * extra);
+    } else if (!onlineChanged) s.actAt = now + Math.round(base * 0.72) + Math.floor(Math.random() * extra / 2);
     else if (s.actAt < now) s.actAt = now + 1200;
   }
 
@@ -280,7 +305,7 @@ export class RoomCore {
     if (this.auto()) {
       if (now < s.actAt) return;
       this.botAct(g.turn, true, now);
-    } else if (now >= s.deadline) {
+    } else if (s.deadline && now >= s.deadline) {
       // Time is up: draw or play something, until the turn has moved on.
       const turn = s.tkey;
       for (let i = 0; i < 4 && s.phase === "play" && s.tkey === turn; i++) this.botAct(g.turn, false, now);
@@ -289,7 +314,8 @@ export class RoomCore {
 
   private botAct(seat: number, powers: boolean, now: number) {
     const g = this.s.game!;
-    if (this.act(seat, botMove(g, seat, powers), now) !== null) {
+    const move = (powers && this.o.plan?.(g, seat)) || botMove(g, seat, powers, this.o.rnd);
+    if (this.act(seat, move, now) !== null) {
       // Should never happen; keep the game moving anyway.
       if (this.act(seat, { t: "draw" }, now) !== null) this.act(seat, { t: "pass" }, now);
     }
@@ -327,7 +353,9 @@ export class RoomCore {
       code: s.code, phase: s.phase,
       you: s.members.findIndex((m) => m.pid === pid),
       host: s.members.findIndex((m) => m.pid === s.host),
-      members: s.members.map((m) => ({ name: m.name, bot: m.bot, on: m.on, wins: m.wins, playing: s.seats.includes(m.pid) })),
+      members: s.members.map((m) => ({
+        name: m.name, bot: m.bot, on: m.on, wins: m.wins, playing: s.seats.includes(m.pid), look: m.look ?? "",
+      })),
       round: s.round, game, result: s.result, ev, now,
     };
   }

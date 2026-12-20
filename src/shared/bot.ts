@@ -1,8 +1,8 @@
 // A simple computer player. Also plays for people who are away or ran out of time.
 import { Action, Card, COST, Game, SUITS, Suit, cardPoints, playable, seatAfter, underSpike } from "./game";
 
-function bestSuit(hand: Card[], skip: number): Suit {
-  let best: Suit = SUITS[Math.floor(Math.random() * 4)], most = 0;
+function bestSuit(hand: Card[], skip: number, rnd: () => number): Suit {
+  let best: Suit = SUITS[Math.floor(rnd() * 4)], most = 0;
   for (const s of SUITS) {
     const n = hand.filter((c) => c.s === s && c.id !== skip).length;
     if (n > most) { most = n; best = s; }
@@ -19,8 +19,9 @@ function leader(g: Game, p: number): number {
   return best;
 }
 
-/** `powers` false: only play, draw or pass (for a player whose time ran out). */
-export function botMove(g: Game, p: number, powers = true): Action {
+/** `powers` false: only play, draw or pass (for a player whose time ran out). `rnd`: the dice the
+ * bot rolls for its few random choices (seeded on the daily table, so the same moves get the same answers). */
+export function botMove(g: Game, p: number, powers = true, rnd: () => number = Math.random): Action {
   const me = g.players[p];
   const ids = playable(g, p);
   const cards = me.hand.filter((c) => ids.includes(c.id));
@@ -29,7 +30,7 @@ export function botMove(g: Game, p: number, powers = true): Action {
   const lead = leader(g, p);
   const leadCards = g.players[lead].hand.length;
   if (powers) {
-    if (me.energy >= COST.shield && !me.shield && (leadCards <= 3 || Math.random() < 0.25)) return { t: "power", p: "shield" };
+    if (me.energy >= COST.shield && !me.shield && (leadCards <= 3 || rnd() < 0.25)) return { t: "power", p: "shield" };
     if (me.energy >= COST.overdrive && !g.overdrive && !g.bonus && cards.length >= 2 && me.hand.length <= 4) {
       return { t: "power", p: "overdrive" };
     }
@@ -52,7 +53,7 @@ export function botMove(g: Game, p: number, powers = true): Action {
   const card = cards.reduce((a, b) => (rate(b) > rate(a) ? b : a));
   if (rate(card) < 0) return g.drew ? { t: "pass" } : { t: "draw" };
   const act: Action = { t: "play", id: card.id };
-  if (card.k === "prism" || card.k === "lock") act.suit = bestSuit(me.hand, card.id);
+  if (card.k === "prism" || card.k === "lock") act.suit = bestSuit(me.hand, card.id, rnd);
   if (card.k === "swap" || card.k === "gift") act.target = lead;
   if (card.k === "gift") {
     const rest = me.hand.filter((c) => c.id !== card.id);
