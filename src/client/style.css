@@ -434,8 +434,11 @@ input::placeholder { color: #59626d; }
   .lobby .btn.ghost { padding: 3px; }
   .lobby .hint { font-size: 12px; }
 }
+/* The narrowest phones keep the sound button in the top bar: the names of 2 opponents get shorter,
+   and below 340 px 3 opponents show no energy pips. */
 @media (max-height: 480px) and (max-width: 360px) {
-  .bar .bar-end .chip:first-child, .opponents .mini { display: none; }
+  .opponents .mini { display: none; }
+  .opponents.n2 .opp-name { max-width: min(70px, calc(50vw - 106px)); }
   .opp { padding: 2px 6px 4px 2px; gap: 4px; }
   .me-bar { gap: 4px; }
   .power { padding: 4px 5px; }
@@ -472,5 +475,8 @@ input::placeholder { color: #59626d; }
   .target-list.n4 .nm, .target-list.n5 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .give-grid { --cw: 46px; gap: 6px; }
   .offline-bar { font-size: 12px; padding: 2px 5px; }
+}
+@media (max-height: 480px) and (max-width: 339px) {
+  .opponents.n3 .pips { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
