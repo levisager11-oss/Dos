@@ -33,6 +33,11 @@ against bots.
   The bots' few random choices use the same dice on every try.
 - Solo games have no turn clock. Short screens (a phone on its side, Toki's small box) put the
   opponents into the top bar and the pile beside the words, so the hand always fits.
+- Toki's small box (`(max-height: 480px) and (max-width: 560px)` in `style.css`, about 390x291 and
+  320x291): from 3 opponents the names go and a raised shield sits on the avatar's corner; with 4 or 5
+  the card count is a badge on the avatar, so a table of 6 fits next to the Leave, sound and help
+  buttons. A room's player list scrolls inside the panel, so Start and Leave stay on screen, and the
+  suit and player pop-ups fit without scrolling. Check it in an iframe of that size with real taps.
 
 ## How it is built
 
