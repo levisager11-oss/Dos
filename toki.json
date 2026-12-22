@@ -6,11 +6,10 @@
   "controls": "Tap or click a card to play it: the cards that fit pop up. Tap the deck to draw. Spend energy on Trade, Shield and Turbo when it's your turn.",
   "category": "strategy",
   "engine": "Preact",
-  "version": "2.0.2",
-  "update_title": "Rooms fit sideways phones",
+  "version": "2.0.3",
+  "update_title": "Big tables fit sideways phones",
   "notes": [
-    "On a phone held sideways, a room keeps Start and Leave on screen: the list of players scrolls.",
-    "The sound button is back in the game on the narrowest phones in Toki's small window."
+    "On smaller phones held sideways, tables of 5 and 6 now fit the top bar: each opponent shows their avatar, card count, shield and energy, without the name."
   ],
   "cover_image": "cover.png",
   "screenshots": [
