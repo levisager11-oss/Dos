@@ -479,4 +479,32 @@ input::placeholder { color: #59626d; }
 @media (max-height: 480px) and (max-width: 339px) {
   .opponents.n3 .pips { display: none; }
 }
+/* Phones held sideways narrower than 844 px: at a table of 5 or 6 (and of 4 below 600 px) the names go,
+   so every opponent fits: the avatar with the card count and a raised shield on its corners, the energy
+   beside it. The name and the small card back stay in the layout unseen, so the chips keep their height
+   and the top bar does not move. */
+@media (max-height: 480px) and (min-width: 561px) and (max-width: 843px) {
+  .opponents.n4 .opp, .opponents.n5 .opp { align-items: flex-start; padding: 3px 6px 5px 3px; gap: 6px; }
+  .opponents.n4 .opp-cards, .opponents.n5 .opp-cards { order: -1; gap: 0; }
+  .opponents.n4 .opp-name, .opponents.n5 .opp-name { visibility: hidden; max-width: 0; }
+  .opponents.n4 .mini, .opponents.n5 .mini { visibility: hidden; width: 0; margin-right: 0; overflow: hidden; }
+  .opponents.n4 .state, .opponents.n5 .state { visibility: visible; position: absolute; top: -5px; left: -5px; z-index: 1; background: var(--ink); border: 2px solid #000; border-radius: 4px; padding: 1px; }
+  .opponents.n4 .opp-cards b, .opponents.n5 .opp-cards b { position: absolute; left: 15px; top: 20px; z-index: 1; min-width: 15px; text-align: center; background: var(--surface); border: 2px solid #000; border-radius: 4px; padding: 1px 2px 0; font-size: 10px; line-height: 1; }
+  .opponents.n4 .pips, .opponents.n5 .pips { gap: 1px; margin-left: 5px; min-width: 29px; }
+  .opponents.n4 .pips i, .opponents.n5 .pips i { width: 4px; height: 6px; }
+}
+@media (max-height: 480px) and (min-width: 561px) and (max-width: 599px) {
+  .opponents.n3 .opp { align-items: flex-start; padding: 3px 6px 5px 3px; gap: 6px; }
+  .opponents.n3 .opp-cards { order: -1; gap: 0; }
+  .opponents.n3 .opp-name { visibility: hidden; max-width: 0; }
+  .opponents.n3 .mini { visibility: hidden; width: 0; margin-right: 0; overflow: hidden; }
+  .opponents.n3 .state { visibility: visible; position: absolute; top: -5px; left: -5px; z-index: 1; background: var(--ink); border: 2px solid #000; border-radius: 4px; padding: 1px; }
+  .opponents.n3 .opp-cards b { position: absolute; left: 15px; top: 20px; z-index: 1; min-width: 15px; text-align: center; background: var(--surface); border: 2px solid #000; border-radius: 4px; padding: 1px 2px 0; font-size: 10px; line-height: 1; }
+  .opponents.n3 .pips { gap: 1px; margin-left: 5px; min-width: 29px; }
+  .opponents.n3 .pips i { width: 4px; height: 6px; }
+  /* A table of 6 on the narrowest of these phones: thinner pips, a little less room. */
+  .opponents.n5 .opp { padding-right: 5px; }
+  .opponents.n5 .pips { min-width: 23px; margin-left: 3px; }
+  .opponents.n5 .pips i { width: 3px; }
+}
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
