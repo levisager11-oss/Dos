@@ -448,7 +448,7 @@ export function Table(p: {
               <div key={seat} class={`opp ${on ? "on" : ""} ${m && !m.on ? "off" : ""}`}>
                 <Avatar name={m?.name ?? "?"} i={pl.m} bot={m?.bot} look={lk} />
                 <div class="opp-info">
-                  <span class="opp-name">{m?.name ?? "?"}{pl.shield && <b class="state" title={t("p_shield")}><Icon name="shield" size={13} /></b>}</span>
+                  <span class="opp-name"><span class="nm">{m?.name ?? "?"}</span>{pl.shield && <b class="state" title={t("p_shield")}><Icon name="shield" size={13} /></b>}</span>
                   <span class="opp-cards"><span class="mini"><CardView back look={lk.b} /></span><b>{pl.count}</b><span class="pips">{Array.from({ length: pl.energy }, (_, k) => <i key={k} />)}</span></span>
                 </div>
                 {on && <Timer deadline={g.deadline} clock={p.clock} />}
@@ -551,14 +551,14 @@ export function Table(p: {
       )}
       {ask?.k === "target" && (
         <Modal title={t(ask.card.k === "gift" ? "pickTargetGift" : "pickTarget")} onClose={() => setAsk(null)}>
-          <div class="target-list">
+          <div class={`target-list n${others.length}`}>
             {others.map((seat) => {
               const pl = g.players[seat], m = view.members[pl.m];
               return (
                 <button key={seat} class="btn target" onClick={() =>
                   ask.card.k === "gift" ? setAsk({ k: "give", card: ask.card, target: seat }) : act({ t: "play", id: ask.card.id, target: seat })}>
                   <Avatar name={m?.name ?? "?"} i={pl.m} bot={m?.bot} look={lookOf(view, pl.m)} />
-                  <span class="grow">{m?.name ?? "?"} {pl.shield && <Icon name="shield" size={14} />}</span>
+                  <span class="grow"><span class="nm">{m?.name ?? "?"}</span> {pl.shield && <Icon name="shield" size={14} />}</span>
                   <span>{t("cards", { n: pl.count })}</span>
                 </button>
               );
