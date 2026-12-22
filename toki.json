@@ -6,16 +6,11 @@
   "controls": "Tap or click a card to play it: the cards that fit pop up. Tap the deck to draw. Spend energy on Trade, Shield and Turbo when it's your turn.",
   "category": "strategy",
   "engine": "Preact",
-  "version": "2.0",
-  "update_title": "Learn in a minute, dress up your table",
+  "version": "2.0.1",
+  "update_title": "Fits Toki's small window",
   "notes": [
-    "New players start with a short guided game: one tap on Play and you learn matching, chaos cards and energy in about a minute, ending in your first win.",
-    "40 looks to unlock by playing: card backs, tables, avatars and frames. Everyone at the table sees yours.",
-    "Daily table: the same deal for everyone, new every day, with its own high-score list.",
-    "On your turn, a short hint says what fits on the pile, or tells you to draw.",
-    "Solo games have no turn timer any more, and the bots play a little faster.",
-    "The game now fits phones on their side and Toki's small window: your cards are always on screen.",
-    "12 new achievements and a list for your best win streak."
+    "Tables of 4 to 6 players now fit Toki's small window: every opponent's card count stays readable, and a raised shield shows on their avatar.",
+    "Rooms in the small window keep Start and Leave on screen (the list of players scrolls), and picking a suit or a player fits without scrolling."
   ],
   "cover_image": "cover.png",
   "screenshots": [
