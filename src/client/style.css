@@ -421,9 +421,24 @@ input::placeholder { color: #59626d; }
   .unlocks .look-tile .avatar { width: 34px; height: 34px; }
   .unlocks .swatch { width: 50px; height: 34px; }
   .modal { padding: 12px; gap: 9px; }
+  /* The room: no logo, the code on one line, the list of players scrolls and the buttons stay on screen. */
+  .lobby { gap: 0; padding: 6px 8px; }
+  .lobby .logo { display: none; }
+  .lobby .panel { flex: 0 1 auto; min-height: 0; gap: 6px; padding: 8px 10px 10px; }
+  .lobby .panel > * { flex: none; }
+  .lobby .room-code { flex-direction: row; justify-content: center; align-items: baseline; gap: 10px; }
+  .lobby .room-code strong { font-size: 26px; text-shadow: 2px 2px 0 #000; }
+  .lobby .members { flex: 0 1 auto; min-height: 34px; overflow-y: auto; gap: 4px; }
+  .lobby .members li { padding: 3px 6px 3px 4px; }
+  .lobby .btn { padding-top: 7px; padding-bottom: 7px; }
+  .lobby .btn.ghost { padding: 3px; }
+  .lobby .hint { font-size: 12px; }
 }
+/* The narrowest phones keep the sound button in the top bar: the names of 2 opponents get shorter,
+   and below 340 px 3 opponents show no energy pips. */
 @media (max-height: 480px) and (max-width: 360px) {
-  .bar .bar-end .chip:first-child, .opponents .mini { display: none; }
+  .opponents .mini { display: none; }
+  .opponents.n2 .opp-name { max-width: min(70px, calc(50vw - 106px)); }
   .opp { padding: 2px 6px 4px 2px; gap: 4px; }
   .me-bar { gap: 4px; }
   .power { padding: 4px 5px; }
@@ -448,18 +463,7 @@ input::placeholder { color: #59626d; }
   .opponents.n4 .opp-cards, .opponents.n5 .opp-cards { position: absolute; right: -4px; bottom: -4px; z-index: 1; width: auto; display: block; }
   .opponents.n4 .opp-cards b, .opponents.n5 .opp-cards b { display: block; min-width: 15px; text-align: center; background: var(--surface); border: 2px solid #000; border-radius: 4px; padding: 1px 2px 0; font-size: 10px; line-height: 1; }
   .opponents.n4 .mini, .opponents.n5 .mini, .opponents.n4 .pips, .opponents.n5 .pips { display: none; }
-  /* The room: no logo, the code on one line, the list of players scrolls and the buttons stay on screen. */
-  .lobby { justify-content: flex-start; gap: 0; padding: 6px 8px; }
-  .lobby .logo { display: none; }
-  .lobby .panel { flex: 0 1 auto; min-height: 0; gap: 6px; padding: 8px 10px 10px; }
-  .lobby .panel > * { flex: none; }
-  .lobby .room-code { flex-direction: row; justify-content: center; align-items: baseline; gap: 10px; }
-  .lobby .room-code strong { font-size: 26px; text-shadow: 2px 2px 0 #000; }
-  .lobby .members { flex: 0 1 auto; min-height: 34px; overflow-y: auto; gap: 4px; }
-  .lobby .members li { padding: 3px 6px 3px 4px; }
-  .lobby .btn { padding-top: 7px; padding-bottom: 7px; }
-  .lobby .btn.ghost { padding: 3px; }
-  .lobby .hint { font-size: 12px; }
+  .lobby { justify-content: flex-start; }
   /* Pop-ups: smaller suit buttons, two columns of players at a big table, smaller cards to give. */
   .suit-grid { gap: 6px; }
   .suit-btn { padding: 6px 6px 5px; gap: 2px; }
@@ -471,5 +475,8 @@ input::placeholder { color: #59626d; }
   .target-list.n4 .nm, .target-list.n5 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .give-grid { --cw: 46px; gap: 6px; }
   .offline-bar { font-size: 12px; padding: 2px 5px; }
+}
+@media (max-height: 480px) and (max-width: 339px) {
+  .opponents.n3 .pips { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
