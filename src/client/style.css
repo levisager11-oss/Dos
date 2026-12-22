@@ -185,7 +185,8 @@ input::placeholder { color: #59626d; }
 .center-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--muted); font-family: var(--f-px); text-transform: uppercase; font-size: 13px; }
 .spinner { width: 28px; height: 28px; background: var(--gold); border: 3px solid #000; animation: spin 0.9s steps(4) infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.offline-bar { position: fixed; top: 0; left: 0; right: 0; background: var(--danger); color: var(--ink); text-align: center; font-weight: 800; font-size: 13px; padding: 5px; z-index: 30; }
+/* Taps go through it to the buttons of the top bar (Leave stays usable while it reconnects). */
+.offline-bar { position: fixed; top: 0; left: 0; right: 0; background: var(--danger); color: var(--ink); text-align: center; font-weight: 800; font-size: 13px; padding: 5px; z-index: 30; pointer-events: none; }
 
 /* Tables (looks): a colour and a pattern each. Midnight is the plain dotted background. */
 .tbl-felt { --felt: #1b4a33; --pat: radial-gradient(#ffffff12 1px, transparent 1.4px) 0 0 / 5px 5px; }
@@ -210,7 +211,9 @@ input::placeholder { color: #59626d; }
 .opp.on { border-color: var(--gold); box-shadow: 3px 3px 0 var(--gold); transform: translateY(3px); }
 .opp.off { opacity: 0.55; }
 .opp-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.opp-name { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100px; }
+.opp-name { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; white-space: nowrap; max-width: 100px; }
+/* A long name gets "…", the shield after it stays in sight. */
+.opp-name .nm { overflow: hidden; text-overflow: ellipsis; }
 .opp-cards { display: flex; align-items: center; gap: 5px; font-family: var(--f-px); font-size: 14px; line-height: 1; }
 .opp-cards b { font-weight: 400; }
 .mini { display: inline-flex; --cw: 13px; margin-right: 2px; }
@@ -290,7 +293,7 @@ input::placeholder { color: #59626d; }
 .suit-btn small { font-size: 10px; opacity: 0.7; }
 .target-list { display: flex; flex-direction: column; gap: 8px; }
 .target { display: flex; align-items: center; gap: 8px; text-align: left; }
-.target span:last-child { font-family: var(--f-px); font-size: 11px; color: var(--muted); text-transform: uppercase; }
+.target > span:last-child { font-family: var(--f-px); font-size: 11px; color: var(--muted); text-transform: uppercase; }
 .give-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; --cw: 58px; padding: 2px 4px 6px; }
 .end { text-align: center; }
 .trophy { color: var(--gold); display: grid; place-items: center; animation: drop 0.35s cubic-bezier(0.2, 1.3, 0.4, 1); }
@@ -312,7 +315,8 @@ input::placeholder { color: #59626d; }
 .look-head { display: flex; align-items: center; gap: 10px; --cw: 30px; }
 .look-head .card { transform: rotate(6deg); }
 .tabs { display: flex; gap: 4px; }
-.tab { position: relative; flex: 1; min-width: 0; padding: 7px 3px; border: 2px solid var(--line); background: var(--bg); border-radius: 6px; font-family: var(--f-px); font-size: 10px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A label that does not fit (Card backs on a narrow phone) goes on two lines rather than being cut. */
+.tab { position: relative; flex: 1; min-width: 0; padding: 7px 3px; border: 2px solid var(--line); background: var(--bg); border-radius: 6px; font-family: var(--f-px); font-size: 10px; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
 .tab.on { border-color: var(--gold); color: var(--gold); }
 .dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; background: var(--danger); border: 2px solid #000; border-radius: 50%; }
 .look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; overflow-y: auto; min-height: 0; }
@@ -369,6 +373,7 @@ input::placeholder { color: #59626d; }
 }
 @media (max-width: 359px) {
   .power span { display: none; }
+  .tab { padding-left: 1px; padding-right: 1px; }
 }
 /* Short screens (a phone on its side, Toki's small box on a phone): the opponents go into the top
    bar, the pile and the words sit side by side, and the cards get smaller, so the hand stays on screen. */
@@ -418,15 +423,53 @@ input::placeholder { color: #59626d; }
   .modal { padding: 12px; gap: 9px; }
 }
 @media (max-height: 480px) and (max-width: 360px) {
-  .bar .bar-end .chip:first-child, .opponents .mini, .opponents .pips { display: none; }
+  .bar .bar-end .chip:first-child, .opponents .mini { display: none; }
   .opp { padding: 2px 6px 4px 2px; gap: 4px; }
   .me-bar { gap: 4px; }
   .power { padding: 4px 5px; }
   .turn-actions { min-width: 0; }
 }
+/* Toki's small box on a phone (about 390x291, 320x291 on the narrowest phones). */
 @media (max-height: 480px) and (max-width: 560px) {
   .chip .lbl, .power span { display: none; }
-  .opponents.n3 .opp-name, .opponents.n4 .opp-name, .opponents.n5 .opp-name { display: none; }
   .status { flex-basis: 200px; }
+  /* Opponents: the energy pips are thinner. From 3 opponents the names go (the turn line has them)
+     and a raised shield sits on the avatar's corner; 3 opponents get the pips under the card count. */
+  .opponents .pips { gap: 1px; margin-left: 0; }
+  .opponents .pips i { width: 4px; height: 6px; }
+  .opponents.n3 .opp-name, .opponents.n4 .opp-name, .opponents.n5 .opp-name { display: flex; position: absolute; top: -5px; left: -5px; max-width: none; z-index: 1; }
+  .opponents.n3 .nm, .opponents.n4 .nm, .opponents.n5 .nm { display: none; }
+  .opponents.n3 .state, .opponents.n4 .state, .opponents.n5 .state { background: var(--ink); border: 2px solid #000; border-radius: 4px; padding: 1px; }
+  .opponents.n3 .opp-cards { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .opponents.n3 .mini { display: none; }
+  /* 4 or 5 opponents: each is its avatar with the card count on the corner, so all fit in the bar. */
+  .opponents.n4, .opponents.n5 { gap: 6px; }
+  .opponents.n4 .opp, .opponents.n5 .opp { padding: 3px 4px 5px 3px; gap: 0; }
+  .opponents.n4 .opp-cards, .opponents.n5 .opp-cards { position: absolute; right: -4px; bottom: -4px; z-index: 1; width: auto; display: block; }
+  .opponents.n4 .opp-cards b, .opponents.n5 .opp-cards b { display: block; min-width: 15px; text-align: center; background: var(--surface); border: 2px solid #000; border-radius: 4px; padding: 1px 2px 0; font-size: 10px; line-height: 1; }
+  .opponents.n4 .mini, .opponents.n5 .mini, .opponents.n4 .pips, .opponents.n5 .pips { display: none; }
+  /* The room: no logo, the code on one line, the list of players scrolls and the buttons stay on screen. */
+  .lobby { justify-content: flex-start; gap: 0; padding: 6px 8px; }
+  .lobby .logo { display: none; }
+  .lobby .panel { flex: 0 1 auto; min-height: 0; gap: 6px; padding: 8px 10px 10px; }
+  .lobby .panel > * { flex: none; }
+  .lobby .room-code { flex-direction: row; justify-content: center; align-items: baseline; gap: 10px; }
+  .lobby .room-code strong { font-size: 26px; text-shadow: 2px 2px 0 #000; }
+  .lobby .members { flex: 0 1 auto; min-height: 34px; overflow-y: auto; gap: 4px; }
+  .lobby .members li { padding: 3px 6px 3px 4px; }
+  .lobby .btn { padding-top: 7px; padding-bottom: 7px; }
+  .lobby .btn.ghost { padding: 3px; }
+  .lobby .hint { font-size: 12px; }
+  /* Pop-ups: smaller suit buttons, two columns of players at a big table, smaller cards to give. */
+  .suit-grid { gap: 6px; }
+  .suit-btn { padding: 6px 6px 5px; gap: 2px; }
+  .suit-btn .suit-icon { width: 26px; height: 26px; }
+  .target-list.n4, .target-list.n5 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .target-list.n4 .target, .target-list.n5 .target { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; row-gap: 1px; align-items: center; padding: 6px 8px; }
+  .target-list.n4 .avatar, .target-list.n5 .avatar { grid-row: span 2; }
+  .target-list.n4 .target > span, .target-list.n5 .target > span { justify-content: flex-start; }
+  .target-list.n4 .nm, .target-list.n5 .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .give-grid { --cw: 46px; gap: 6px; }
+  .offline-bar { font-size: 12px; padding: 2px 5px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
