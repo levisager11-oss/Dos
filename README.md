@@ -41,6 +41,10 @@ against bots.
   scrolling. Check it in an iframe of that size with real taps.
 - On every short screen (Toki's small box and phones held sideways) a room's player list scrolls inside
   the panel, so Start and Leave stay on screen.
+- Phones held sideways narrower than 844 px (667x375, 740x360, 812x375, 568x320): at tables of 5 and 6
+  (and of 4 below 600 px) the opponents' names go; each chip is the avatar with the card count and a
+  raised shield on its corners and the energy beside it. The name and the small card back stay in the
+  layout unseen, so the chips and the top bar keep their height. 844x390 and wider keep the names.
 
 ## How it is built
 
