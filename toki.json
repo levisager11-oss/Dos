@@ -6,11 +6,11 @@
   "controls": "Tap or click a card to play it: the cards that fit pop up. Tap the deck to draw. Spend energy on Trade, Shield and Turbo when it's your turn.",
   "category": "strategy",
   "engine": "Preact",
-  "version": "2.0.1",
-  "update_title": "Fits Toki's small window",
+  "version": "2.0.2",
+  "update_title": "Rooms fit sideways phones",
   "notes": [
-    "Tables of 4 to 6 players now fit Toki's small window: every opponent's card count stays readable, and a raised shield shows on their avatar.",
-    "Rooms in the small window keep Start and Leave on screen (the list of players scrolls), and picking a suit or a player fits without scrolling."
+    "On a phone held sideways, a room keeps Start and Leave on screen: the list of players scrolls.",
+    "The sound button is back in the game on the narrowest phones in Toki's small window."
   ],
   "cover_image": "cover.png",
   "screenshots": [
